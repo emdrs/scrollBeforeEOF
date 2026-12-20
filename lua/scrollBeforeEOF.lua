@@ -46,13 +46,23 @@ M.setup = function (opts)
 
     local scroll_group = vim.api.nvim_create_augroup("ScrollBeforeEOF", { clear = true })
 
-    vim.api.nvim_create_autocmd({ "CursorMoved", "WinResized" }, {
+    local function update_scroll()
+        if not on_terminal and vim.bo.buftype == "terminal" then
+            return
+        end
+        scroll_eof()
+    end
+
+    vim.api.nvim_create_autocmd({ "CursorMoved", "WinResized", "BufReadPost" }, {
         group = scroll_group,
-        callback = function()
-            if not on_terminal and vim.bo.buftype == "terminal" then
+        callback = function(event)
+            if event.event == "BufReadPost" then
+                -- :edit fires during buffer reload, before Neovim has finalized
+                -- the window view. Recalculate after the event completes.
+                vim.schedule(update_scroll)
                 return
             end
-            scroll_eof()
+            update_scroll()
         end,
     })
 end
